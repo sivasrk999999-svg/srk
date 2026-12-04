@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accident Case File</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: formal police work tool, calm and exact, no decoration.
+   IDEA: a station case-file jacket: khaki cover, typed sheets inside.
+   PICTURE: the form itself, then the typed file preview as A4 sheets.
+   COLOUR and TYPE: khaki band, white sheets, one red accent for actions; Figtree for the app, Times for the file.
+   LAYOUT: one calm column of form sections; preview sheets below; sticky action bar. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#15130f);--card:light-dark(#fff,#1f1c17);--ink:light-dark(#1c1a16,#efe9dc);--mut:light-dark(#6b6457,#a79f90);--line:light-dark(#ddd5c4,#3a3429);--kh:light-dark(#7a6a3f,#b9a46a);--khbg:light-dark(#e9e0c8,#2a251a);--red:#b3261e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--khbg);border-bottom:3px solid var(--kh);padding:22px max(5vw,16px) 18px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:0 0 6px;font-weight:800;text-wrap:balance}
+header p{margin:0;color:var(--mut);max-width:62ch}
+main{max-width:860px;margin:0 auto;padding:18px max(4vw,12px) 120px}
+details.sec{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 12px}
+details.sec>summary{cursor:pointer;padding:14px 16px;font-weight:700;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:8px}
+details.sec>summary::after{content:"+";color:var(--kh);font-size:22px;line-height:1}
+details.sec[open]>summary::after{content:"–"}
+.body{padding:0 16px 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px 14px}
+label{display:block;font-size:13px;color:var(--mut);font-weight:600}
+input,select,textarea{width:100%;font:16px Figtree,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:4px;min-height:44px}
+textarea{min-height:110px;resize:vertical}
+.full{grid-column:1/-1}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--kh);outline-offset:1px}
+.item{border:1px dashed var(--line);border-radius:8px;padding:12px;margin:0 0 10px}
+.item h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+button{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.sm{min-height:36px;padding:0 10px;font-size:13px}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:6px}
+.checks label{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);font-weight:400;min-height:36px}
+.checks input{width:20px;min-height:20px;margin:0}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px max(4vw,12px);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;z-index:5}
+#msg{font-size:14px;color:var(--mut);width:100%;text-align:center;min-height:1em}
+#preview{margin-top:24px}
+.sheet{background:#fff;color:#000;font:14px/1.45 "Times New Roman",Times,serif;padding:clamp(16px,5vw,48px);margin:0 0 16px;border:1px solid var(--line);box-shadow:0 2px 6px rgba(0,0,0,.08);overflow-wrap:anywhere}
+.sheet p{margin:0 0 8px}
+.sheet table{width:100%;border-collapse:collapse;margin:0 0 10px;font-size:13px}
+.sheet td{border:1px solid #000;padding:4px 6px;vertical-align:top}
+.sheet .box{border:1px solid #000;height:320px;margin:6px 0 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Road accident case file generator</h1>
+  <p>Fill the case once. Get the Case Diary, mahazars, inquest, requisitions, statements, 35(3) notice and FAR as one Word file.</p>
+</header>
+<main>
+  <p class="note">Sample case loaded so you can see the output. Press "Clear form" to start a real case. Your entries stay on this phone only.</p>
+  <form id="f" autocomplete="off"></form>
+  <section id="preview" aria-live="polite"></section>
+</main>
+<div class="bar">
+  <button type="button" id="bPrev">Preview</button>
+  <button type="button" class="pri" id="bDoc">Download Word (.docx)</button>
+  <button type="button" id="bClear">Clear form</button>
+  <button type="button" id="bSample">Load sample</button>
+  <div id="msg"></div>
+</div>
+<script>
+{
+/* ---------- schema ---------- */
+const CASE=[
+ ["Station details",[
+  ["district","District","Thanjavur"],["ps","Police Station","Thanjavur Town East"],
+  ["crno","Crime No.","512/2026"],["sections","Sections of law (leave blank to auto-fill)",""],
+  ["fir_d","Date of FIR","2026-12-02","date"],["fir_t","Time of FIR","21:15","time"],
+  ["court","Jurisdictional court","Judicial Magistrate No. I, Thanjavur"],
+  ["mact","MACT / Claims Tribunal","Motor Accidents Claims Tribunal, Thanjavur"]]],
+ ["Occurrence",[
+  ["occ_d","Date of occurrence","2026-12-02","date"],["occ_t","Time of occurrence","19:30","time"],
+  ["place","Place of occurrence","Gandhiji Road, near Old Bus Stand junction, Thanjavur"],
+  ["dist","Distance & direction from PS","About 1.5 km, West"],
+  ["road","Road type & width","Two-lane bitumen road, about 9 m wide, with median"],
+  ["light","Light & weather","Street lights burning, clear weather"],
+  ["facts","Brief facts (leave blank to auto-write)","","area"]]],
+ ["Complainant",[
+  ["c_name","Name","Murugan"],["c_rel","Father / Husband name","Rajendran"],["c_age","Age","42"],
+  ["c_addr","Address","No. 14, Kamaraj Nagar, Thanjavur"],["c_ph","Phone","98XXXXXX10"],
+  ["c_how","Relation to victim / how he knows","Brother of the deceased"]]],
+ ["Investigating Officer",[
+  ["io","Name","S. Kannan"],["io_rank","Rank","Sub-Inspector of Police"],
+  ["sho","SHO / Inspector","Inspector of Police, Thanjavur Town East PS"],
+  ["mvi","MVI office","Motor Vehicle Inspector, RTO Thanjavur"],
+  ["hosp","Hospital (inquest / PM)","Thanjavur Medical College Hospital, Thanjavur"]]]
+];
+const VEH=[["role","Role","Accused","sel:Accused,Victim"],["vtype","Vehicle type",""],["reg","Regn. No.",""],["make","Make / model",""],
+ ["owner","Owner name & address",""],["drv","Driver name",""],["drv_f","Driver father name",""],["drv_age","Driver age",""],
+ ["drv_addr","Driver address",""],["dl","Driving licence no.",""],["ins","Insurance company & policy no.",""],["ins_v","Insurance valid till",""],
+ ["from","Coming from",""],["to","Going towards",""],["dmg","Damages seen",""]];
+const VIC=[["name","Name",""],["rel","Father / Husband name",""],["age","Age",""],["sex","Sex","Male","sel:Male,Female,Other"],
+ ["addr","Address",""],["inj","Result","Died","sel:Died,Grievous injury,Simple injury"],["pos","Was","Rider","sel:Rider,Pillion,Pedestrian,Passenger,Driver"],
+ ["ar","Accident Register no.",""],["injs","Injuries noted",""]];
+const WIT=[["name","Name",""],["rel","Father name",""],["age","Age",""],["addr","Address",""],["saw","What he/she saw (optional)",""]];
+const DOCS=[["cd","Case Diary Part I"],["om","Observation mahazar"],["sk","Rough sketch sheet"],["inq","Inquest report (deceased)"],
+ ["pm","PM requisition"],["mvi","MVI inspection requisition"],["sz","Seizure mahazar (vehicles)"],["st","Statements u/s 180 BNSS"],
+ ["n35","Notice u/s 35(3) BNSS to driver"],["far","First Accident Report (FAR, Form I)"]];
+const SAMPLE={
+ veh:[{role:"Accused",vtype:"Lorry (goods carrier)",reg:"TN 49 BX 4521",make:"TATA LPT 1613",owner:"M/s Sri Balaji Transports, Tiruchirappalli Road, Thanjavur",drv:"Selvam",drv_f:"Arumugam",drv_age:"35",drv_addr:"No. 7, Middle Street, Vallam, Thanjavur",dl:"TN49 20110004567",ins:"National Insurance Co., Policy 5502XXXX",ins_v:"15.03.2027",from:"Trichy Road",to:"Kumbakonam Road",dmg:"Front bumper left side dented"},
+  {role:"Victim",vtype:"Motor cycle",reg:"TN 49 AK 7788",make:"Hero Splendor Plus",owner:"Ravi, No. 14, Kamaraj Nagar, Thanjavur",drv:"Ravi",drv_f:"Rajendran",drv_age:"38",drv_addr:"No. 14, Kamaraj Nagar, Thanjavur",dl:"TN49 20080001234",ins:"United India Insurance, Policy 0101XXXX",ins_v:"20.06.2027",from:"Old Bus Stand",to:"Medical College Road",dmg:"Front wheel bent, headlight broken, fuel tank dented"}],
+ vic:[{name:"Ravi",rel:"Rajendran",age:"38",sex:"Male",addr:"No. 14, Kamaraj Nagar, Thanjavur",inj:"Died",pos:"Rider",ar:"AR 4417/2026",injs:"Head injury, bleeding from right ear"},
+  {name:"Kumar",rel:"Sekar",age:"30",sex:"Male",addr:"No. 3, Annai Nagar, Thanjavur",inj:"Grievous injury",pos:"Pillion",ar:"AR 4418/2026",injs:"Fracture of left leg"}],
+ wit:[{name:"Senthil",rel:"Muthu",age:"45",addr:"Tea shop, Gandhiji Road, Thanjavur",saw:"I was in my tea shop and saw the lorry hit the motor cycle"},
+  {name:"Prakash",rel:"Ganesan",age:"29",addr:"No. 22, South Main Street, Thanjavur",saw:"I was walking near the junction and saw the accident"}]
+};
+const KEY="acd-v1";
+const f=document.getElementById("f"),msg=document.getElementById("msg");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const field=(p,[k,l,d,t],v)=>{const id=p+k,val=esc(v??d);let inp;
+ if(t==="area")inp=`<textarea id="${id}" data-k="${k}">${val}</textarea>`;
+ else if(t&&t.startsWith("sel:"))inp=`<select id="${id}" data-k="${k}">${t.slice(4).split(",").map(o=>`<option${o===(v??d)?" selected":""}>${o}</option>`).join("")}</select>`;
+ else inp=`<input id="${id}" data-k="${k}" type="${t||"text"}" value="${val}">`;
+ return `<div class="${t==="area"?"full":""}"><label for="${id}">${l}</label>${inp}</div>`};
+const items=(name,title,schema,list)=>`<details class="sec" open><summary>${title}s</summary><div class="body"><div id="L_${name}">${list.map((o,i)=>`<div class="item" data-list="${name}"><h3>${title} ${i+1}<button type="button" class="sm" data-del="${name}" data-i="${i}">Remove</button></h3><div class="grid">${schema.map(s=>field(name+i+"_",s,o[s[0]])).join("")}</div></div>`).join("")}</div><button type="button" class="sm" data-add="${name}">+ Add ${title.toLowerCase()}</button></div></details>`;
+function render(st){
+ f.innerHTML=CASE.map(([t,fs],i)=>`<details class="sec"${i<2?" open":""}><summary>${t}</summary><div class="body grid">${fs.map(s=>field("c_",s,st.c[s[0]])).join("")}</div></details>`).join("")
+ +items("veh","Vehicle",VEH,st.veh)+items("vic","Victim",VIC,st.vic)+items("wit","Witness",WIT,st.wit)
+ +`<details class="sec" open><summary>Documents to make</summary><div class="body"><div class="checks">${DOCS.map(([k,l])=>`<label><input type="checkbox" data-doc="${k}"${st.docs.includes(k)?" checked":""}> ${l}</label>`).join("")}</div><p class="note">Inquest and PM sheets are made only for victims marked "Died".</p></div></details>`;
+}
+function read(){
+ const st={c:{},veh:[],vic:[],wit:[],docs:[]};
+ f.querySelectorAll('[id^="c_"]').forEach(e=>st.c[e.dataset.k]=e.value);
+ f.querySelectorAll(".item").forEach(it=>{const o={};it.querySelectorAll("[data-k]").forEach(e=>o[e.dataset.k]=e.value);st[it.dataset.list].push(o)});
+ f.querySelectorAll("[data-doc]").forEach(e=>e.checked&&st.docs.push(e.dataset.doc));
+ return st}
+const blank=sch=>Object.fromEntries(sch.map(s=>[s[0],s[2]||""]));
+const sample=()=>({c:Object.fromEntries(CASE.flatMap(x=>x[1]).map(s=>[s[0],s[2]])),veh:SAMPLE.veh.map(o=>({...o})),vic:SAMPLE.vic.map(o=>({...o})),wit:SAMPLE.wit.map(o=>({...o})),docs:DOCS.map(d=>d[0])});
+const empty=()=>({c:{},veh:[{...blank(VEH)},{...blank(VEH),role:"Victim"}],vic:[blank(VIC)],wit:[blank(WIT)],docs:DOCS.map(d=>d[0])});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(read()))}catch(e){}};
+let st0=null;try{st0=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(st0&&st0.c)Object.keys(empty()).forEach(k=>{if(!st0[k])st0[k]=empty()[k]});
+render(st0&&st0.c?st0:sample());
+f.addEventListener("input",save);
+f.addEventListener("click",e=>{const a=e.target.dataset.add,d=e.target.dataset.del;if(!a&&!d)return;const st=read();
+ if(a)st[a].push(blank({veh:VEH,vic:VIC,wit:WIT}[a]));else st[d].splice(+e.target.dataset.i,1);render(st);save()});
+document.getElementById("bClear").onclick=()=>{const st=empty();st.c.district=read().c.district;st.c.ps=read().c.ps;render(st);save();document.getElementById("preview").innerHTML="";msg.textContent="Form cleared. District and station kept."};
+document.getElementById("bSample").onclick=()=>{render(sample());save();msg.textContent="Sample case loaded."};
+
+/* ---------- document builder (pure) ---------- */
+//BUILD-START
+function buildDoc(st){
+ const c=st.c,B=[];
+ const dt=s=>{if(!s)return"____";const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);return m?`${m[3]}.${m[2]}.${m[1]}`:s};
+ const tm=s=>s?s.replace(":","")+" hrs":"____ hrs";
+ const v=(x,d="__________")=>(x&&String(x).trim())?String(x).trim():d;
+ const P=(text,o={})=>B.push({t:"p",text,...o});
+ const H=(text,first)=>{P(text,{b:1,c:1,u:1,sz:28,pb:!first})};
+ const T=(rows,w)=>B.push({t:"tbl",rows,w});
+ const accV=st.veh.filter(x=>x.role==="Accused"),vicV=st.veh.filter(x=>x.role!=="Accused");
+ const dead=st.vic.filter(x=>x.inj==="Died"),gr=st.vic.some(x=>x.inj==="Grievous injury"),si=st.vic.some(x=>x.inj==="Simple injury");
+ const so=x=>x.sex==="Female"?"D/o":"S/o",he=x=>x.sex==="Female"?"she":"he",his=x=>x.sex==="Female"?"her":"his";
+ let sec=v(c.sections,"");
+ if(!sec){const s=[];if(dead.length)s.push("106(1)");s.push("281");if(gr)s.push("125(b)");if(si)s.push("125(a)");sec=s.join(", ")+" BNS"}
+ const occ=`${dt(c.occ_d)} at about ${tm(c.occ_t)}`;
+ const vdesc=x=>`${v(x.vtype,"vehicle")} bearing Regn. No. ${v(x.reg)}`;
+ const ddesc=x=>`${v(x.drv)} ${so(x)} ${v(x.drv_f)}, aged ${v(x.drv_age,"__")}, residing at ${v(x.drv_addr)}`;
+ const vdesc2=x=>`${v(x.name)} (${v(x.age,"__")}), ${so(x)} ${v(x.rel)}, ${v(x.addr)} [${(x.pos||"").toLowerCase()}]`;
+ const result=x=>x.inj==="Died"?"died":x.inj==="Grievous injury"?"sustained grievous injuries":"sustained simple injuries";
+ const a=accV[0]||{},vv=vicV[0];
+ const facts=v(c.facts,"")||`On ${occ}, the accused ${ddesc(a)}, drove the ${vdesc(a)} from ${v(a.from)} towards ${v(a.to)} in a rash and negligent manner endangering human life and dashed against ${vv?`the ${vdesc(vv)} which was proceeding from ${v(vv.from)} towards ${v(vv.to)}`:"the victim"} at ${v(c.place)}. In the accident, ${st.vic.map(x=>`${v(x.name)} ${result(x)}`).join(", ")}. The injured were taken to ${v(c.hosp)}.`;
+ const accN=accV.map(x=>`${ddesc(x)} (driver of ${v(x.reg)})`).join("; ")||"Not known";
+ const hdr=()=>T([["District",v(c.district),"Police Station",v(c.ps)],["Crime No.",v(c.crno),"Sections",sec]],[18,32,18,32]);
+ const sign=(who=`${v(c.io)}, ${v(c.io_rank)}`)=>{P("");P(`Signature\n(${who})\n${v(c.ps)} Police Station`,{r:1})};
+ let first=true;const want=k=>st.docs.includes(k);
+ const head=t=>{H(t,first);first=false};
+
+ if(want("cd")){head("CASE DIARY — PART I");
+  T([["District",v(c.district)],["Police Station",v(c.ps)],["Crime No. & Sections",`${v(c.crno)}  u/s ${sec}`],["Date & time of occurrence",occ],
+   ["Date & time of FIR",`${dt(c.fir_d)} at ${tm(c.fir_t)}`],["Place of occurrence",`${v(c.place)} (${v(c.dist)} from PS)`],
+   ["Complainant",`${v(c.c_name)}, S/o ${v(c.c_rel)}, aged ${v(c.c_age,"__")}, ${v(c.c_addr)}`],["Accused",accN],
+   ["Victim(s)",st.vic.map(x=>`${vdesc2(x)} — ${x.inj}`).join("\n")],["Investigating Officer",`${v(c.io)}, ${v(c.io_rank)}`],["CD No. / Date",`1 / ${dt(c.fir_d)}`]],[34,66]);
+  P("Brief facts of the case",{b:1,u:1});P(facts,{j:1,ind:1});
+  P("Investigation done",{b:1,u:1});
+  const steps=[
+   `On ${dt(c.fir_d)} at ${tm(c.fir_t)}, on receipt of the complaint from ${v(c.c_name)}, a case was registered in ${v(c.ps)} PS Cr. No. ${v(c.crno)} u/s ${sec} and the FIR was despatched to the ${v(c.court)} and copies to the superior officers.`,
+   `I took up investigation, proceeded to the scene at ${v(c.place)}, examined the complainant ${v(c.c_name)} and recorded ${his({})} statement.`,
+   `In the presence of witnesses ${st.wit.slice(0,2).map(x=>v(x.name)).join(" and ")||"__________"}, I inspected the scene and prepared the observation mahazar and rough sketch.`,
+   `I examined the witnesses ${st.wit.map(x=>v(x.name)).join(", ")||"__________"} at the scene and recorded their statements u/s 180 BNSS.`];
+  if(dead.length)steps.push(`I proceeded to ${v(c.hosp)} and held inquest over the body of ${dead.map(x=>v(x.name)).join(", ")} in the presence of panchayatdars, and sent the body for post-mortem with requisition.`);
+  steps.push(`The vehicles ${st.veh.map(x=>v(x.reg)).join(" and ")} were seized under seizure mahazar in the presence of witnesses and kept in the station.`,
+   `Requisition was sent to the ${v(c.mvi)} to inspect the vehicles and give a report on mechanical defects, if any.`,
+   `The First Accident Report (Form I) is being sent to the ${v(c.mact)} within 48 hours as per the MV Act rules.`,
+   `Notice u/s 35(3) BNSS was issued to the accused driver ${accV.map(x=>v(x.drv)).join(", ")||"__________"} to appear for enquiry.`,
+   "Investigation continues.");
+  steps.forEach((s,i)=>P(`${i+1}. ${s}`,{j:1}));sign()}
+
+ if(want("om")){head("OBSERVATION MAHAZAR");hdr();
+  P(`Prepared on ${dt(c.fir_d)} at the scene of occurrence by ${v(c.io)}, ${v(c.io_rank)}, ${v(c.ps)} PS, in the presence of the following witnesses:`,{j:1});
+  st.wit.slice(0,2).forEach((x,i)=>P(`${i+1}. ${v(x.name)}, S/o ${v(x.rel)}, aged ${v(x.age,"__")}, ${v(x.addr)}`));
+  T([["Place of occurrence",v(c.place)],["Distance & direction from PS",v(c.dist)],["Nature of road",v(c.road)],["Light & weather",v(c.light)],
+   ["Direction of accused vehicle",accV.map(x=>`${v(x.reg)}: from ${v(x.from)} towards ${v(x.to)}`).join("\n")||"—"],
+   ["Direction of victim vehicle / person",vicV.map(x=>`${v(x.reg)}: from ${v(x.from)} towards ${v(x.to)}`).join("\n")||"—"],
+   ["Point of impact","__________ (marked as 'X' in the rough sketch)"],["Marks / blood stains / broken parts seen","__________"],
+   ["Position of vehicles after accident","__________"],["Boundaries of the spot","North: ______  South: ______\nEast: ______  West: ______"]],[38,62]);
+  P("The above facts were observed in our presence and this mahazar was prepared and read over to us.",{j:1});
+  T([["Witnesses",""],["1.","2."]],[50,50]);sign()}
+
+ if(want("sk")){head("ROUGH SKETCH");hdr();
+  P(`Scene of occurrence: ${v(c.place)}. Not to scale.`);B.push({t:"box"});
+  P("Legend: X – point of impact;  A – accused vehicle;  B – victim vehicle;  C – where body/injured lay;  N↑ – North.");sign()}
+
+ if(want("inq"))dead.forEach(x=>{head(`INQUEST REPORT u/s 194 BNSS — ${v(x.name).toUpperCase()}`);hdr();
+  T([["Name of deceased",`${v(x.name)}, ${so(x)} ${v(x.rel)}`],["Age / Sex",`${v(x.age,"__")} / ${v(x.sex)}`],["Address",v(x.addr)],
+   ["Place of inquest",v(c.hosp)],["Date & time of inquest",`${dt(c.fir_d)}  ____ hrs to ____ hrs`],
+   ["Identified by",`${v(c.c_name)} (${v(c.c_how)})`],["Apparent injuries",v(x.injs)],["Clothes on the body","__________"],
+   ["Apparent cause of death",`Injuries sustained in the road accident on ${occ} at ${v(c.place)}`],["Panchayatdars","1. ______  2. ______  3. ______  4. ______  5. ______"]],[36,64]);
+  P(`Opinion: The panchayatdars are of the opinion that the deceased died due to the injuries sustained in the road accident involving ${accV.map(vdesc).join(", ")||"the accused vehicle"}. The body is sent for post-mortem examination.`,{j:1});sign()});
+
+ if(want("pm"))dead.forEach(x=>{head("REQUISITION FOR POST-MORTEM EXAMINATION");
+  P(`From\n${v(c.io)}, ${v(c.io_rank)},\n${v(c.ps)} Police Station, ${v(c.district)}.`);P(`To\nThe Medical Officer / Professor of Forensic Medicine,\n${v(c.hosp)}.`);
+  P(`Sub: ${v(c.ps)} PS Cr. No. ${v(c.crno)} u/s ${sec} — Post-mortem examination of ${v(x.name)} — requested.`,{b:1,j:1});
+  P(`The body of ${v(x.name)}, ${so(x)} ${v(x.rel)}, aged ${v(x.age,"__")}, ${v(x.addr)}, who died in a road accident on ${occ} at ${v(c.place)}, is sent herewith through PC __________ for post-mortem examination. Inquest was held on ${dt(c.fir_d)}. Injuries noted: ${v(x.injs)}.`,{j:1,ind:1});
+  P("You are requested to conduct post-mortem examination, to state the cause of death and whether the injuries could have been caused in a road accident, to preserve viscera if needed, and to hand over the body to the relatives after examination.",{j:1,ind:1});
+  sign()});
+
+ if(want("mvi")){head("REQUISITION FOR MOTOR VEHICLE INSPECTION");
+  P(`From\n${v(c.io)}, ${v(c.io_rank)},\n${v(c.ps)} Police Station.`);P(`To\nThe ${v(c.mvi)}.`);
+  P(`Sub: ${v(c.ps)} PS Cr. No. ${v(c.crno)} u/s ${sec} — Inspection of vehicles involved in road accident — requested.`,{b:1,j:1});
+  P(`The following vehicles involved in the road accident that occurred on ${occ} at ${v(c.place)} are kept at ${v(c.ps)} Police Station. You are requested to inspect them and send a report on the mechanical condition, brakes, steering, lights and whether the accident was due to any mechanical defect.`,{j:1,ind:1});
+  T([["S.No","Vehicle","Regn. No.","Owner"],...st.veh.map((x,i)=>[String(i+1),`${v(x.vtype)} ${v(x.make,"")}`,v(x.reg),v(x.owner)])],[8,30,22,40]);sign()}
+
+ if(want("sz")){head("SEIZURE MAHAZAR");hdr();
+  P(`Prepared on ${dt(c.fir_d)} at ____ hrs at ${v(c.place)} by ${v(c.io)}, ${v(c.io_rank)}, in the presence of witnesses:`,{j:1});
+  st.wit.slice(0,2).forEach((x,i)=>P(`${i+1}. ${v(x.name)}, S/o ${v(x.rel)}, aged ${v(x.age,"__")}, ${v(x.addr)}`));
+  T([["S.No","Vehicle & Regn. No.","Owner","Damages seen"],...st.veh.map((x,i)=>[String(i+1),`${v(x.vtype)} ${v(x.make,"")}\n${v(x.reg)}`,v(x.owner),v(x.dmg)])],[8,32,30,30]);
+  P("The above vehicles involved in the accident were seized for investigation in our presence and are kept in the police station.",{j:1});
+  T([["Witnesses",""],["1.","2."]],[50,50]);sign()}
+
+ if(want("st")){const people=[{name:c.c_name,rel:c.c_rel,age:c.c_age,addr:c.c_addr,saw:"",comp:1},...st.wit];
+  people.forEach(x=>{head("STATEMENT u/s 180 BNSS");hdr();
+   P(`Name: ${v(x.name)}, S/o ${v(x.rel)}, aged ${v(x.age,"__")}, residing at ${v(x.addr)}.`,{b:1});
+   P(`Examined on ${dt(c.fir_d)} at ____ hrs at ______________.`);
+   const t=x.comp?`I am the complainant in this case. ${v(c.c_how,"")}. ${facts} I gave a complaint at ${v(c.ps)} Police Station. Action may be taken against the driver.`
+    :`${v(x.saw,"")}${x.saw?". ":""}${facts} I can identify the driver and the vehicle if shown.`;
+   P(t,{j:1,ind:1});P("Read over and admitted correct.");sign()})}
+
+ if(want("n35"))accV.forEach(x=>{head("NOTICE u/s 35(3) BNSS");
+  P(`${v(c.ps)} PS Cr. No. ${v(c.crno)} u/s ${sec}`,{b:1});
+  P(`To\n${v(x.drv)}, ${"S/o"} ${v(x.drv_f)}, aged ${v(x.drv_age,"__")},\n${v(x.drv_addr)}.`);
+  P(`During the investigation of the above case it is found that there are reasonable grounds to question you. You are therefore directed under Section 35(3) of the Bharatiya Nagarik Suraksha Sanhita, 2023 to appear before me at ${v(c.ps)} Police Station on ____________ at ____ hrs.`,{j:1,ind:1});
+  P("You are bound to comply with the following conditions:\n1. You shall not commit any offence.\n2. You shall not tamper with evidence or influence witnesses.\n3. You shall appear before the court and the police whenever required.\n4. You shall produce your driving licence, RC and insurance of the vehicle.",{j:1});
+  P("Failure to comply with this notice may render you liable to be arrested.",{j:1});
+  sign();P("Received the notice.\nSignature of the person: ____________  Date & time: ____________")});
+
+ if(want("far")){head("FIRST ACCIDENT REPORT (FORM I)");
+  P(`To\nThe ${v(c.mact)}.`);P("(To be filed within 48 hours of the accident)",{c:1});
+  T([["1. FIR No. & Police Station",`${v(c.crno)}, ${v(c.ps)}, ${v(c.district)}`],["2. Sections",sec],["3. Date & time of accident",occ],["4. Place of accident",v(c.place)],
+   ["5. Date & time of FIR",`${dt(c.fir_d)} at ${tm(c.fir_t)}`],["6. Informant",`${v(c.c_name)}, ${v(c.c_addr)}, Ph. ${v(c.c_ph)}`],
+   ["7. Brief description",facts],
+   ["8. Vehicle(s) involved",st.veh.map(x=>`${x.role}: ${vdesc(x)}, ${v(x.make,"")}; Owner: ${v(x.owner)}`).join("\n")],
+   ["9. Driver(s) & DL",st.veh.map(x=>`${v(x.drv)}, DL ${v(x.dl)}`).join("\n")],
+   ["10. Insurance",st.veh.map(x=>`${v(x.reg)}: ${v(x.ins)}, valid till ${v(x.ins_v)}`).join("\n")],
+   ["11. Victims (dead / injured)",st.vic.map(x=>`${vdesc2(x)} — ${x.inj}, ${v(x.ar,"")}`).join("\n")],
+   ["12. Hospital",v(c.hosp)],["13. Investigating Officer",`${v(c.io)}, ${v(c.io_rank)}, ${v(c.ps)} PS`]],[36,64]);
+  P("Copy to: The Insurance Company(ies) concerned, the Legal Services Authority, and the victims / legal representatives.");sign()}
+ return B;
+}
+//BUILD-END
+
+/* ---------- preview ---------- */
+function toHTML(B){let out="",open=false;const close=()=>{if(open)out+="</div>";open=false};
+ B.forEach((b,i)=>{if(i===0||b.pb){close();out+='<div class="sheet">';open=true}
+  if(b.t==="p")out+=`<p style="${b.c?"text-align:center;":b.r?"text-align:right;":b.j?"text-align:justify;":""}${b.ind?"text-indent:2em;":""}${b.b?"font-weight:bold;":""}${b.u?"text-decoration:underline;":""}${b.sz?"font-size:16px;":""}">${esc(b.text).replace(/\n/g,"<br>")||"&nbsp;"}</p>`;
+  else if(b.t==="box")out+='<div class="box"></div>';
+  else out+=`<table>${b.rows.map(r=>`<tr>${r.map((x,j)=>`<td style="width:${b.w[j]}%">${esc(x).replace(/\n/g,"<br>")}</td>`).join("")}</tr>`).join("")}</table>`});
+ close();return out}
+
+/* ---------- docx writer (no library) ---------- */
+//DOCX-START
+function makeDocx(B){
+ const x=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const runs=(t,o)=>`<w:r><w:rPr>${o.b?"<w:b/>":""}${o.u?'<w:u w:val="single"/>':""}${o.sz?`<w:sz w:val="${o.sz}"/>`:""}</w:rPr>${String(t).split("\n").map((l,i)=>(i?"<w:br/>":"")+`<w:t xml:space="preserve">${x(l)}</w:t>`).join("")}</w:r>`;
+ const para=(b,extra="")=>`<w:p><w:pPr>${b.pb?"<w:pageBreakBefore/>":""}<w:spacing w:after="${extra?"0":"120"}"/>${b.ind?'<w:ind w:firstLine="720"/>':""}<w:jc w:val="${b.c?"center":b.r?"right":b.j?"both":"left"}"/></w:pPr>${b.text?runs(b.text,b):""}</w:p>`;
+ const TW=9354;
+ const bd=["top","left","bottom","right","insideH","insideV"].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join("");
+ const body=B.map(b=>{
+  if(b.t==="p")return para(b);
+  if(b.t==="box")return `<w:tbl><w:tblPr><w:tblW w:w="${TW}" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="${TW}"/></w:tblGrid><w:tr><w:trPr><w:trHeight w:val="7000" w:hRule="exact"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${TW}" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl><w:p/>`;
+  const ws=b.w.map(p=>Math.round(TW*p/100));
+  return `<w:tbl><w:tblPr><w:tblW w:w="${TW}" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${b.rows.map(r=>`<w:tr>${r.map((cell,j)=>`<w:tc><w:tcPr><w:tcW w:w="${ws[j]}" w:type="dxa"/></w:tcPr>${para({text:cell},1)}</w:tc>`).join("")}</w:tr>`).join("")}</w:tbl><w:p/>`}).join("");
+ const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+ const files={
+  "[Content_Types].xml":'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
+  "_rels/.rels":'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+  "word/_rels/document.xml.rels":'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+  "word/styles.xml":`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Latha" w:eastAsia="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-IN"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`,
+  "word/document.xml":`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1418" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`};
+ return zip(files)}
+function zip(files){
+ const enc=new TextEncoder(),T=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;T[n]=c>>>0}
+ const crc=d=>{let c=0xFFFFFFFF;for(let i=0;i<d.length;i++)c=T[(c^d[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+ const parts=[],cen=[];let off=0;
+ const le=(n,b)=>{const a=[];for(let i=0;i<b;i++)a.push((n>>>(8*i))&255);return a};
+ for(const [name,txt] of Object.entries(files)){const nm=enc.encode(name),d=enc.encode(txt),cr=crc(d);
+  const h=[...le(0x04034b50,4),...le(20,2),...le(0x0800,2),...le(0,2),...le(0,2),...le(0x21,2),...le(cr,4),...le(d.length,4),...le(d.length,4),...le(nm.length,2),...le(0,2)];
+  parts.push(new Uint8Array(h),nm,d);
+  cen.push(new Uint8Array([...le(0x02014b50,4),...le(20,2),...le(20,2),...le(0x0800,2),...le(0,2),...le(0,2),...le(0x21,2),...le(cr,4),...le(d.length,4),...le(d.length,4),...le(nm.length,2),...le(0,2),...le(0,2),...le(0,2),...le(0,2),...le(0,4),...le(off,4)]),nm);
+  off+=h.length+nm.length+d.length}
+ const cs=cen.reduce((s,a)=>s+a.length,0),n=Object.keys(files).length;
+ const end=new Uint8Array([...le(0x06054b50,4),0,0,0,0,...le(n,2),...le(n,2),...le(cs,4),...le(off,4),0,0]);
+ const all=[...parts,...cen,end],out=new Uint8Array(all.reduce((s,a)=>s+a.length,0));let p=0;for(const a of all){out.set(a,p);p+=a.length}
+ return out}
+//DOCX-END
+
+/* ---------- actions ---------- */
+let dl=null;
+if(window.claude&&window.claude.use)window.claude.use("downloads").then(d=>{dl=d}).catch(()=>{});
+const preview=()=>{const st=read();if(!st.docs.length){msg.textContent="Tick at least one document.";return null}
+ const B=buildDoc(st);document.getElementById("preview").innerHTML=toHTML(B);return {st,B}};
+document.getElementById("bPrev").onclick=()=>{if(preview()){msg.textContent="Preview is below the form.";document.getElementById("preview").scrollIntoView({behavior:"smooth"})}};
+document.getElementById("bDoc").onclick=async()=>{const r=preview();if(!r)return;
+ const name=`Accident-CD-${(r.st.c.crno||"case").replace(/[^\w-]+/g,"-")}.docx`,data=makeDocx(r.B);
+ if(dl){try{await dl.save({filename:name,data});msg.textContent="Saved "+name}catch(e){msg.textContent=e&&e.code==="declined"?"Download cancelled.":"Could not save here ("+(e&&e.code||"error")+"). Open the offline file on your phone or computer."}return}
+ const u=URL.createObjectURL(new Blob([data],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));
+ const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg.textContent="Downloaded "+name};
+}
+</script>
+</body>
+</html>
